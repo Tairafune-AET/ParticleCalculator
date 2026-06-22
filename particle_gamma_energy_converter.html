@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>粒子 γ ⇄ エネルギー 変換計算機</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-card: #f7f6f3;
+    --bg-card-result: #f1efe8;
+    --text: #1f1e1c;
+    --text-secondary: #6b6963;
+    --text-danger: #a32d2d;
+    --border: #d8d5cc;
+    --border-strong: #b4b2a9;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --bg-card: #242320;
+      --bg-card-result: #2c2b27;
+      --text: #ece9e2;
+      --text-secondary: #a3a09a;
+      --text-danger: #e08a8a;
+      --border: #3a3935;
+      --border-strong: #4d4b46;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2.5rem 1.25rem;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans",
+      "Noto Sans JP", "Helvetica Neue", Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+  h1 {
+    font-size: 19px;
+    font-weight: 500;
+    margin: 0 0 4px;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 0 0 24px;
+  }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+  }
+  label {
+    display: block;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    margin-bottom: 5px;
+  }
+  select, input[type="number"] {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    font-size: 14px;
+    font-family: inherit;
+  }
+  select:focus, input:focus {
+    outline: none;
+    border-color: #7f77dd;
+    box-shadow: 0 0 0 2px rgba(127, 119, 221, 0.25);
+  }
+  .row { display: flex; gap: 12px; align-items: flex-end; margin-bottom: 14px; }
+  .row > div { flex: 1; }
+  .w-90 { width: 90px; flex: none; }
+  .w-120 { width: 120px; flex: none; }
+  #warning {
+    display: none;
+    color: var(--text-danger);
+    font-size: 13px;
+    margin: -4px 0 14px;
+  }
+  .results {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .metric {
+    background: var(--bg-card-result);
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+  }
+  .metric p:first-child {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    margin: 0 0 4px;
+  }
+  .metric p:last-child {
+    font-size: 22px;
+    font-weight: 500;
+    margin: 0;
+    font-family: "SF Mono", "Consolas", "Menlo", monospace;
+  }
+  .formulas {
+    margin-top: 1.75rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    line-height: 1.9;
+    font-family: "SF Mono", "Consolas", "Menlo", monospace;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>粒子 γ ⇄ エネルギー 変換計算機</h1>
+  <p class="subtitle">粒子種を選び、γ・β・運動エネルギー・全エネルギー・運動量のいずれか1つを入力すると残りを自動計算します。</p>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="particle">粒子種</label>
+        <select id="particle">
+          <option value="electron">電子 / 陽電子 e⁻ e⁺ (0.5110 MeV)</option>
+          <option value="muon">ミュオン μ⁻ μ⁺ (105.66 MeV)</option>
+          <option value="proton">陽子 p (938.27 MeV)</option>
+          <option value="neutron">中性子 n (939.57 MeV)</option>
+          <option value="deuteron">重陽子 d (1875.61 MeV)</option>
+          <option value="alpha">α粒子 He²⁺ (3727.38 MeV)</option>
+          <option value="custom">カスタム...</option>
+        </select>
+      </div>
+      <div class="w-90">
+        <label for="charge">電荷 q [e]</label>
+        <input type="number" id="charge" value="1" step="1">
+      </div>
+    </div>
+
+    <div class="row" id="custom-row" style="display:none;">
+      <div>
+        <label for="custom-mass">静止質量 mc²</label>
+        <input type="number" id="custom-mass" value="1" step="any">
+      </div>
+      <div class="w-120">
+        <label for="custom-unit">単位</label>
+        <select id="custom-unit">
+          <option value="1">MeV/c²</option>
+          <option value="1000">GeV/c²</option>
+          <option value="931.49410242">u (amu)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="quantity">入力する量</label>
+        <select id="quantity">
+          <option value="gamma" selected>ローレンツ因子 γ</option>
+          <option value="beta">速度 β = v/c</option>
+          <option value="ek">運動エネルギー E_k</option>
+          <option value="etot">全エネルギー E</option>
+          <option value="pc">運動量 pc</option>
+        </select>
+      </div>
+      <div>
+        <label for="value">値</label>
+        <input type="number" id="value" value="4.9" step="any">
+      </div>
+      <div class="w-90" id="unit-wrap" style="display:none;">
+        <label for="unit">単位</label>
+        <select id="unit">
+          <option value="0.000001">eV</option>
+          <option value="0.001">keV</option>
+          <option value="1" selected>MeV</option>
+          <option value="1000">GeV</option>
+        </select>
+      </div>
+    </div>
+
+    <p id="warning">入力値が物理的範囲外です(γ &lt; 1 または β ≥ 1)</p>
+
+    <div class="results">
+      <div class="metric">
+        <p>ローレンツ因子 γ</p>
+        <p id="out-gamma">—</p>
+      </div>
+      <div class="metric">
+        <p>速度 β = v/c</p>
+        <p id="out-beta">—</p>
+      </div>
+      <div class="metric">
+        <p>速度 v [×10⁸ m/s]</p>
+        <p id="out-v">—</p>
+      </div>
+      <div class="metric">
+        <p>運動エネルギー E_k [MeV]</p>
+        <p id="out-ek">—</p>
+      </div>
+      <div class="metric">
+        <p>全エネルギー E [MeV]</p>
+        <p id="out-etot">—</p>
+      </div>
+      <div class="metric">
+        <p>運動量 pc [MeV/c]</p>
+        <p id="out-pc">—</p>
+      </div>
+      <div class="metric">
+        <p>磁気剛性 Bρ [T・m]</p>
+        <p id="out-brho">—</p>
+      </div>
+    </div>
+
+    <div class="formulas">
+      γ = 1 / √(1 − β²)&nbsp;&nbsp;|&nbsp;&nbsp;E = γmc²&nbsp;&nbsp;|&nbsp;&nbsp;E_k = (γ − 1)mc²<br>
+      pc = mc²√(γ² − 1)&nbsp;&nbsp;|&nbsp;&nbsp;Bρ[T·m] = p[GeV/c] / (0.299792458 × q)
+    </div>
+  </div>
+</div>
+
+<script>
+const PARTICLES = {
+  electron: {mc2:0.51099895, q:1},
+  muon:     {mc2:105.6583755, q:1},
+  proton:   {mc2:938.27208816, q:1},
+  neutron:  {mc2:939.56542052, q:0},
+  deuteron: {mc2:1875.61294257, q:1},
+  alpha:    {mc2:3727.3794066, q:2}
+};
+
+const elParticle = document.getElementById('particle');
+const elCharge = document.getElementById('charge');
+const elCustomRow = document.getElementById('custom-row');
+const elCustomMass = document.getElementById('custom-mass');
+const elCustomUnit = document.getElementById('custom-unit');
+const elQuantity = document.getElementById('quantity');
+const elValue = document.getElementById('value');
+const elUnit = document.getElementById('unit');
+const elUnitWrap = document.getElementById('unit-wrap');
+const elWarning = document.getElementById('warning');
+
+function fmt(x, maxDec) {
+  if (!isFinite(x)) return '—';
+  return x.toLocaleString('en-US', {maximumFractionDigits:maxDec, minimumFractionDigits:0});
+}
+
+function getMc2() {
+  if (elParticle.value === 'custom') {
+    const m = parseFloat(elCustomMass.value);
+    const f = parseFloat(elCustomUnit.value);
+    return m * f;
+  }
+  return PARTICLES[elParticle.value].mc2;
+}
+
+function onParticleChange() {
+  const isCustom = elParticle.value === 'custom';
+  elCustomRow.style.display = isCustom ? 'flex' : 'none';
+  if (!isCustom) {
+    elCharge.value = PARTICLES[elParticle.value].q;
+  }
+  update();
+}
+
+function onQuantityChange() {
+  const q = elQuantity.value;
+  elUnitWrap.style.display = (q === 'gamma' || q === 'beta') ? 'none' : 'block';
+  update();
+}
+
+function showInvalid() {
+  elWarning.style.display = 'block';
+  ['out-gamma','out-beta','out-v','out-ek','out-etot','out-pc','out-brho'].forEach(function(id){
+    document.getElementById(id).textContent = '—';
+  });
+}
+
+function update() {
+  const mc2 = getMc2();
+  const q = elQuantity.value;
+  const v = parseFloat(elValue.value);
+  const unitFactor = parseFloat(elUnit.value);
+  let gamma;
+
+  if (!isFinite(v) || !isFinite(mc2) || mc2 <= 0) { showInvalid(); return; }
+
+  if (q === 'gamma') {
+    gamma = v;
+  } else if (q === 'beta') {
+    if (v < 0 || v >= 1) { showInvalid(); return; }
+    gamma = 1 / Math.sqrt(1 - v*v);
+  } else if (q === 'ek') {
+    gamma = 1 + (v * unitFactor) / mc2;
+  } else if (q === 'etot') {
+    gamma = (v * unitFactor) / mc2;
+  } else if (q === 'pc') {
+    const pc = v * unitFactor;
+    gamma = Math.sqrt(1 + (pc/mc2)*(pc/mc2));
+  }
+
+  if (!isFinite(gamma) || gamma < 1) { showInvalid(); return; }
+  elWarning.style.display = 'none';
+
+  const beta = Math.sqrt(1 - 1/(gamma*gamma));
+  const etot = gamma * mc2;
+  const ek = (gamma - 1) * mc2;
+  const pc = mc2 * Math.sqrt(gamma*gamma - 1);
+  const c = 2.99792458e8;
+  const vel = beta * c;
+  const charge = parseFloat(elCharge.value);
+  const brho = (isFinite(charge) && charge !== 0) ? (pc/1000) / (0.299792458*Math.abs(charge)) : NaN;
+
+  document.getElementById('out-gamma').textContent = fmt(gamma, 5);
+  document.getElementById('out-beta').textContent = fmt(beta, 6);
+  document.getElementById('out-v').textContent = fmt(vel/1e8, 5);
+  document.getElementById('out-ek').textContent = fmt(ek, 4);
+  document.getElementById('out-etot').textContent = fmt(etot, 4);
+  document.getElementById('out-pc').textContent = fmt(pc, 4);
+  document.getElementById('out-brho').textContent = isFinite(brho) ? fmt(brho, 4) : '—';
+}
+
+elParticle.addEventListener('change', onParticleChange);
+elCharge.addEventListener('input', update);
+elCustomMass.addEventListener('input', update);
+elCustomUnit.addEventListener('change', update);
+elQuantity.addEventListener('change', onQuantityChange);
+elValue.addEventListener('input', update);
+elUnit.addEventListener('change', update);
+
+update();
+</script>
+</body>
+</html>
